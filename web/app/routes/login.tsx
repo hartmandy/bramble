@@ -40,7 +40,7 @@ export async function action({ request }: Route.ActionArgs) {
 			},
 		})
 	} catch (error) {
-		console.error('[Login Action] Failed to create session:', error)
+		console.error('[Login Action] Failed to create session:', error);
 		return { error: 'Failed to create session' }
 	}
 }
@@ -79,7 +79,7 @@ export default function Login() {
 			const idToken = await userCredential.user.getIdToken()
 			fetcher.submit({ idToken }, { method: 'POST' })
 		} catch (err: any) {
-			console.error('Login: Error during sign in', err)
+			console.error('Login: Error during sign in', err);
 			setIsSubmitting(false)
 			fetcher.submit(
 				{ error: friendlyAuthError(err) },

@@ -284,7 +284,6 @@ export default function EditScheduleEventScreen() {
 
       // If recurring is enabled, check if instances need to be created
       if (isRecurring && recurrenceFrequency && recurrenceInterval) {
-        console.log("Checking if recurring instances need to be created...");
 
         // Check if instances already exist
         const allEvents = await getScheduleEvents(user.id);
@@ -300,16 +299,9 @@ export default function EditScheduleEventScreen() {
             e.recurrence?.interval === recurrenceInterval, // Same interval
         );
 
-        console.log(
-          `Found ${existingInstances.length} existing recurring instances`,
-        );
 
         // Only create instances if none exist
         if (existingInstances.length === 0) {
-          console.log("Creating recurring instances...", {
-            recurrenceFrequency,
-            recurrenceInterval,
-          });
           try {
             const numInstances = 12; // Create 12 future instances
             let createdCount = 0;
@@ -336,10 +328,6 @@ export default function EditScheduleEventScreen() {
                   break;
               }
 
-              console.log(
-                `Creating instance ${i} for date:`,
-                instanceDate.toLocaleDateString(),
-              );
 
               // Create a new event instance
               const instanceData: any = {
@@ -369,13 +357,9 @@ export default function EditScheduleEventScreen() {
                 instanceData.centerAnimalId = selectedAnimal.id;
 
               const newEventId = await createScheduleEvent(instanceData);
-              console.log(`Created instance ${i} with ID:`, newEventId);
               createdCount++;
             }
 
-            console.log(
-              `Successfully created ${createdCount} recurring event instances`,
-            );
           } catch (error) {
             console.error("Error creating recurring instances:", error);
             Alert.alert(
@@ -408,11 +392,6 @@ export default function EditScheduleEventScreen() {
             await deleteScheduleEvent(futureEvent.id);
           }
 
-          if (futureRecurringEvents.length > 0) {
-            console.log(
-              `Deleted ${futureRecurringEvents.length} future recurring instances`,
-            );
-          }
         } catch (error) {
           console.error("Error deleting future recurring events:", error);
           // Continue anyway - the current event was still updated

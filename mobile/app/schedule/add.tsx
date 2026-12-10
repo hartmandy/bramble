@@ -213,7 +213,6 @@ export default function AddScheduleEventScreen() {
             await createScheduleEvent(instanceData);
           }
 
-          console.log(`Created ${numInstances} recurring event instances`);
         } catch (error) {
           console.error("Error creating recurring instances:", error);
         }

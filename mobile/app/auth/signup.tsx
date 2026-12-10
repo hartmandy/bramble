@@ -79,7 +79,6 @@ export default function SignupScreen() {
     */
 
     await createUser(userData);
-    console.log("[Signup] User document created");
 
     // After auth user exists, replay purchases so iOS server-side validation
     // can bind canonical subscription state to the real uid.
@@ -96,9 +95,7 @@ export default function SignupScreen() {
         adminUserId: userCredential.user.uid,
         subscriptionStatus: "active",
       });
-      console.log("[Signup] Center created with ID:", centerId);
       await updateUser(userCredential.user.uid, { centerId });
-      console.log("[Signup] User updated with centerId");
     }
     */
 
@@ -110,7 +107,6 @@ export default function SignupScreen() {
   useEffect(() => {
     const cleanup = async () => {
       await AsyncStorage.removeItem("pendingSignup");
-      console.log("[Signup] Cleaned up old AsyncStorage data");
     };
     cleanup();
   }, []);

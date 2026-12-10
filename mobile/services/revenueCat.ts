@@ -223,7 +223,6 @@ class RevenueCatService {
           : apiKey.startsWith("goog_")
             ? "Google Play"
             : apiKey.slice(0, 8) + "...";
-      console.log("[RevenueCat] SDK key type:", keyLabel);
 
       for (const [offeringId, offering] of Object.entries(offerings.all)) {
         const packages = offering.availablePackages.map((pkg) => ({
@@ -231,12 +230,6 @@ class RevenueCatService {
           productId: pkg.product.identifier,
           type: pkg.packageType,
         }));
-        console.log(
-          `[RevenueCat] Offering "${offeringId}"${offerings.current?.identifier === offeringId ? " (current)" : ""}:`,
-          packages.length
-            ? packages
-            : `NO PACKAGES — ${Platform.OS} app cannot purchase from this offering`
-        );
       }
     }
 

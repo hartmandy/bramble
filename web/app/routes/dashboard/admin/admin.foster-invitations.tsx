@@ -142,7 +142,6 @@ export default function FosterBoardInvitations({
   }, [fetcher.state, fetcher.data, revalidator]);
 
   const handleCreateInvitation = () => {
-    console.log("Creating invitation with email:", emailInput.trim());
     fetcher.submit(
       {
         intent: "create",

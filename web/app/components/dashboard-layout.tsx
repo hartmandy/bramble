@@ -17,14 +17,11 @@ import { getLastVisitFromCookie } from "~/utils/lastVisit";
 import { EntitlementGate } from "~/components/EntitlementGate";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  console.log("[Dashboard Loader] Checking session...");
   const sessionUser = await getUserFromSession(request);
   if (!sessionUser) {
-    console.log("[Dashboard Loader] No session user, redirecting to login");
     throw redirect("/login");
   }
 
-  console.log("[Dashboard Loader] Session user found:", sessionUser.uid);
   let user = await getUser(sessionUser.uid);
 
   if (!user) {
@@ -54,7 +51,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     }
   }
 
-  console.log("[Dashboard Loader] User authenticated successfully:", user.email);
 
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());

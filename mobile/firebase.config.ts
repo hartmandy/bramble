@@ -37,8 +37,8 @@ let firebaseApp;
 
 try {
   firebaseApp = getApp();
-} catch (error) {
-  console.log("[Firebase Config] Auto-initializing from plist");
+} catch {
+  // No app registered yet: React Native Firebase initializes from the native config files.
 }
 
 export const db = firestore();

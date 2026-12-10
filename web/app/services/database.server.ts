@@ -550,8 +550,8 @@ export const getUserCareStats = async (
         else if (data.outcome === "transferred") targetOutcomes.transferred++;
         else if (data.outcome === "deceased") targetOutcomes.deceased++;
       });
-    } catch (error) {
-      console.log("Could not query userOutcomes (collection may not exist yet)");
+    } catch {
+      // Missing collections or restricted access just mean nothing to count.
     }
 
     // 2. Query personal animals (not deleted) - check outcomeStatus or status
@@ -586,8 +586,8 @@ export const getUserCareStats = async (
         else if (statusToCheck === "transferred") centerOutcomes.transferred++;
         else if (statusToCheck === "deceased") centerOutcomes.deceased++;
       });
-    } catch (error) {
-      console.log("Could not query center animals (may not have access)");
+    } catch {
+      // Missing collections or restricted access just mean nothing to count.
     }
 
     return {

@@ -269,7 +269,6 @@ export const createAnimal = async (
         await incrementUserAnimalStats(animalData.userId, true);
       } catch (statsError) {
         // Silently fail - stats are optional
-        console.log("Could not update user stats (permissions)");
       }
 
       // Track care statistics by species and month (ignore errors if permissions denied)
@@ -278,7 +277,6 @@ export const createAnimal = async (
           await trackAnimalCareStart(animalData.userId, animalData.species, false);
         } catch (careStatsError) {
           // Silently fail - care stats are optional
-          console.log("Could not update care stats (permissions)");
         }
       }
     }
@@ -408,7 +406,6 @@ export const deleteAnimal = async (animalId: string) => {
 
   if (docSnap.exists()) {
     const animalData = docSnap.data();
-    console.log(`[deleteAnimal] Animal status before delete: ${animalData?.status}`);
 
     // If the animal has an outcome status (released, transferred, deceased), track it
     if (
@@ -416,7 +413,6 @@ export const deleteAnimal = async (animalId: string) => {
       animalData?.status === "transferred" ||
       animalData?.status === "deceased"
     ) {
-      console.log(`[deleteAnimal] Tracking outcome for animal ${animalId}`);
       // Track the outcome before deletion
       await trackAnimalOutcome(
         animalData?.userId || "",
@@ -424,16 +420,11 @@ export const deleteAnimal = async (animalId: string) => {
         animalData?.species || "unknown",
         false // Personal animal
       );
-    } else {
-      console.log(`[deleteAnimal] Not tracking outcome - status is: ${animalData?.status}`);
     }
-  } else {
-    console.log(`[deleteAnimal] Animal document doesn't exist: ${animalId}`);
   }
 
   // Now delete the animal
   await deleteDoc(docRef);
-  console.log(`[deleteAnimal] Animal deleted: ${animalId}`);
 };
 
 // Center Animal operations
@@ -459,7 +450,6 @@ export const createCenterAnimal = async (
       await incrementUserAnimalStats(animalData.primaryCaretaker, false);
     } catch (statsError) {
       // Silently fail - stats are optional
-      console.log("Could not update user stats (permissions)");
     }
 
     // Track care statistics by species and month (ignore errors if permissions denied)
@@ -468,7 +458,6 @@ export const createCenterAnimal = async (
         await trackAnimalCareStart(animalData.primaryCaretaker, animalData.species, true);
       } catch (careStatsError) {
         // Silently fail - care stats are optional
-        console.log("Could not update care stats (permissions)");
       }
     }
   }
@@ -1252,8 +1241,6 @@ export const cleanupOldChatMessages = async (): Promise<number> => {
       deletedCount++;
     }
 
-    if (deletedCount > 0) {
-    }
 
     return deletedCount;
   } catch (error) {
@@ -1299,8 +1286,6 @@ export const cleanupScheduledAnimals = async (): Promise<number> => {
       deletedCount++;
     }
 
-    if (deletedCount > 0) {
-    }
 
     return deletedCount;
   } catch (error) {
@@ -1504,8 +1489,6 @@ export const cleanupExpiredInvitations = async (): Promise<number> => {
       deletedCount++;
     }
 
-    if (deletedCount > 0) {
-    }
 
     return deletedCount;
   } catch (error: any) {
@@ -1741,7 +1724,6 @@ export const trackAnimalOutcome = async (
 ) => {
   try {
     if (!userId) {
-      console.log("[trackAnimalOutcome] No userId provided");
       return;
     }
 
@@ -1752,7 +1734,6 @@ export const trackAnimalOutcome = async (
     // Create a unique ID for this outcome record
     const outcomeId = `${userId}_${outcome}_${Date.now()}`;
 
-    console.log(`[trackAnimalOutcome] Tracking outcome: ${outcome} for species: ${species} by user: ${userId} (isCenter: ${isCenter})`);
 
     await setDoc(doc(db, "userOutcomes", outcomeId), {
       userId,
@@ -1764,7 +1745,6 @@ export const trackAnimalOutcome = async (
       timestamp: now,
     });
 
-    console.log(`[trackAnimalOutcome] Successfully tracked outcome with ID: ${outcomeId}`);
   } catch (error) {
     console.error("Error tracking animal outcome:", error);
     // Don't throw - we don't want to block deletion if outcome tracking fails
@@ -2000,8 +1980,8 @@ export const getUserCareStats = async (
         else if (data.outcome === "transferred") targetOutcomes.transferred++;
         else if (data.outcome === "deceased") targetOutcomes.deceased++;
       });
-    } catch (outcomesError) {
-      console.log("Could not query userOutcomes (collection may not exist yet)");
+    } catch {
+      // The outcomes collection may not exist yet for new users; treat as no outcomes.
     }
 
     // 2. Query personal animals - check both active status and archived outcomeStatus
@@ -2044,7 +2024,6 @@ export const getUserCareStats = async (
       });
     } catch (centerError) {
       // Silently fail if user doesn't have access to center animals
-      console.log("Could not query center animals (may not have access)");
     }
 
     // Combined outcomes for backward compatibility

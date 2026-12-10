@@ -51,7 +51,6 @@ export async function action({ request }: Route.ActionArgs) {
             isPrimaryAccount: true,
           });
 
-          console.log(`Updated subscription for user ${userId} to active`);
         }
         break;
       }
@@ -66,9 +65,6 @@ export async function action({ request }: Route.ActionArgs) {
               subscription.status === "active" ? "active" : "inactive",
           });
 
-          console.log(
-            `Updated subscription status for user ${userId}: ${subscription.status}`
-          );
         }
         break;
       }
@@ -82,13 +78,11 @@ export async function action({ request }: Route.ActionArgs) {
             subscriptionStatus: "inactive",
           });
 
-          console.log(`Subscription deleted for user ${userId}`);
         }
         break;
       }
 
       default:
-        console.log(`Unhandled event type: ${event.type}`);
     }
 
     return Response.json({ received: true });

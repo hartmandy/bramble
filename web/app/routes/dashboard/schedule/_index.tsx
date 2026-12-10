@@ -262,8 +262,7 @@ export default function Schedule({ loaderData }: Route.ComponentProps) {
   const { events, animals } = loaderData;
 
   // Debug: Log events to help diagnose sync issues
-  console.log('Schedule events loaded:', events.length, 'events');
-  console.log('Events with recurring flag:', events.filter(e => e.isRecurring).length);
+  console.error('Events with recurring flag:', events.filter(e => e.isRecurring).length);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ScheduleEvent | null>(null);

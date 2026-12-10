@@ -27,11 +27,9 @@ export async function verifySessionCookie(session: string) {
 
 export function getSessionFromCookie(request: Request): string | null {
   const cookie = request.headers.get("Cookie");
-  console.log("[Session] Cookie header:", cookie ? "present" : "missing");
   if (!cookie) return null;
 
   const match = cookie.match(new RegExp(`${SESSION_COOKIE_NAME}=([^;]+)`));
-  console.log("[Session] Session cookie:", match ? "found" : "not found");
   return match ? match[1] : null;
 }
 

@@ -69,8 +69,8 @@ export default function AdminDashboardScreen() {
 
       try {
         centerInvitations = await getInvitations(user.centerId);
-      } catch (error) {
-        console.log("Could not load invitations (permissions)");
+      } catch {
+        // Admins without invitation access simply see no pending invitations.
       }
 
       const initialUsers: UserWithStats[] = centerUsers.map((centerUser) => ({

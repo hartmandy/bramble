@@ -71,7 +71,7 @@ export async function action({ request }: Route.ActionArgs) {
 			await updateUser(user.id, { name })
 			return { success: true, intent: 'updateName' }
 		} catch (error: any) {
-			console.error('Error updating name:', error)
+			console.error('Error updating name:', error);
 			return { error: error.message || 'Failed to update name' }
 		}
 	}
