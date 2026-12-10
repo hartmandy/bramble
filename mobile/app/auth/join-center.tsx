@@ -14,9 +14,11 @@ import {
 } from "react-native";
 import { Colors } from "../../constants/Colors";
 import { useAuth } from "../../contexts/AuthContext";
-import { db, doc, updateDoc } from "../../firebase.config";
 import { useColorScheme } from "../../hooks/useColorScheme";
-import { getInvitationByCode, useInvitation } from "../../services/database";
+import {
+  previewInvitation,
+  redeemCenterInvitation,
+} from "../../services/invitationRedemption";
 
 export default function JoinCenterScreen() {
   const { code: urlCode } = useLocalSearchParams<{ code?: string }>();
@@ -46,27 +48,13 @@ export default function JoinCenterScreen() {
 
     setChecking(true);
     try {
-      const invite = await getInvitationByCode(code.toUpperCase());
+      // The server checks that the code exists, is unused, and hasn't expired.
+      const invite = await previewInvitation(code);
 
-      if (!invite) {
-        Alert.alert("Invalid Code", "This invitation code is not valid.");
-        return;
-      }
-
-      if (invite.used) {
-        Alert.alert(
-          "Code Already Used",
-          "This invitation has already been used.",
-        );
-        return;
-      }
-
-      if (new Date(invite.expiresAt) < new Date()) {
-        Alert.alert("Code Expired", "This invitation has expired.");
-        return;
-      }
-
-      if (invite.email && invite.email !== user?.email) {
+      if (
+        invite.email &&
+        invite.email.toLowerCase() !== user?.email?.toLowerCase()
+      ) {
         Alert.alert(
           "Invalid Email",
           "This invitation is for a different email address.",
@@ -75,9 +63,11 @@ export default function JoinCenterScreen() {
       }
 
       setInvitation(invite);
-    } catch (error) {
-      console.error("Error checking invitation:", error);
-      Alert.alert("Error", "Failed to check invitation code.");
+    } catch (error: any) {
+      Alert.alert(
+        "Invalid Code",
+        error?.message || "Failed to check invitation code.",
+      );
     } finally {
       setChecking(false);
     }
@@ -96,16 +86,8 @@ export default function JoinCenterScreen() {
 
     setLoading(true);
     try {
-      await updateDoc(doc(db, "users", user.id), {
-        centerId: invitation.centerId,
-        centerName: invitation.centerName,
-        role: invitation.role,
-        subscriptionType: "center",
-        isPrimaryAccount: false,
-        isAdmin: invitation.role === "admin",
-      });
-
-      await useInvitation(invitation.id, user.id);
+      // Membership is granted on the server after it re-checks the code.
+      await redeemCenterInvitation(invitation.code);
       await refreshPermissions();
 
       Alert.alert(
@@ -118,9 +100,11 @@ export default function JoinCenterScreen() {
           },
         ],
       );
-    } catch (error) {
-      console.error("Error joining center:", error);
-      Alert.alert("Error", "Failed to join center. Please try again.");
+    } catch (error: any) {
+      Alert.alert(
+        "Error",
+        error?.message || "Failed to join center. Please try again.",
+      );
     } finally {
       setLoading(false);
     }

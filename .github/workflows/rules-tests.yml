@@ -5,6 +5,7 @@ on:
     paths:
       - "mobile/firebase-rules/**"
       - "rules-tests/**"
+      - "mobile/functions/src/invitations/**"
       - ".github/workflows/rules-tests.yml"
   pull_request:
   workflow_dispatch:

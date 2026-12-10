@@ -2,10 +2,9 @@ import { Colors } from "@/constants/Colors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import {
-  getFosterBoardInvitationByCode,
-  updateUser,
-  useFosterBoardInvitation,
-} from "@/services/database";
+  previewInvitation,
+  redeemFosterBoardInvitation,
+} from "@/services/invitationRedemption";
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, router } from "expo-router";
 import React, { useState } from "react";
@@ -40,34 +39,12 @@ export default function AcceptFosterInvitationScreen() {
 
     setLoading(true);
     try {
-      const invitationData = await getFosterBoardInvitationByCode(
-        invitationCode.trim(),
-      );
-
-      if (!invitationData) {
-        Alert.alert(
-          "Invalid Code",
-          "The invitation code you entered is not valid",
-        );
-        return;
-      }
-
-      if (invitationData.used) {
-        Alert.alert(
-          "Code Already Used",
-          "This invitation code has already been used",
-        );
-        return;
-      }
-
-      if (new Date() > invitationData.expiresAt) {
-        Alert.alert("Code Expired", "This invitation code has expired");
-        return;
-      }
+      // The server checks that the code exists, is unused, and hasn't expired.
+      const invitationData = await previewInvitation(invitationCode, "foster");
 
       if (
-        invitationData.invitedEmail &&
-        user?.email !== invitationData.invitedEmail
+        invitationData.email &&
+        user?.email?.toLowerCase() !== invitationData.email.toLowerCase()
       ) {
         Alert.alert(
           "Invalid User",
@@ -78,9 +55,11 @@ export default function AcceptFosterInvitationScreen() {
 
       setInvitation(invitationData);
       setStep("confirm_invitation");
-    } catch (error) {
-      console.error("Error validating foster board invitation:", error);
-      Alert.alert("Error", "Failed to validate invitation code");
+    } catch (error: any) {
+      Alert.alert(
+        "Invalid Code",
+        error?.message || "Failed to validate invitation code",
+      );
     } finally {
       setLoading(false);
     }
@@ -91,19 +70,8 @@ export default function AcceptFosterInvitationScreen() {
 
     setLoading(true);
     try {
-      const currentAssociatedCenterIds = user.associatedCenterIds || [];
-      if (!currentAssociatedCenterIds.includes(invitation.centerId)) {
-        const updatedAssociatedCenterIds = [
-          ...currentAssociatedCenterIds,
-          invitation.centerId,
-        ];
-
-        await updateUser(user.id, {
-          associatedCenterIds: updatedAssociatedCenterIds,
-        });
-      }
-
-      await useFosterBoardInvitation(invitation.id, user.id);
+      // Foster board access is granted on the server after it re-checks the code.
+      await redeemFosterBoardInvitation(invitation.code);
 
       Alert.alert(
         "Success!",
@@ -111,8 +79,10 @@ export default function AcceptFosterInvitationScreen() {
         [{ text: "OK", onPress: () => router.replace("/(tabs)") }],
       );
     } catch (error: any) {
-      console.error("Error accepting foster board invitation:", error);
-      Alert.alert("Error", "Failed to accept invitation. Please try again.");
+      Alert.alert(
+        "Error",
+        error?.message || "Failed to accept invitation. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -229,11 +199,11 @@ export default function AcceptFosterInvitationScreen() {
             Expires:
           </Text>
           <Text style={[styles.detailValue, { color: colors.text }]}>
-            {formatDate(invitation.expiresAt)}
+            {invitation.expiresAt ? formatDate(invitation.expiresAt) : "No expiry"}
           </Text>
         </View>
 
-        {invitation.invitedEmail && (
+        {invitation.email && (
           <View style={styles.detailRow}>
             <Text
               style={[styles.detailLabel, { color: colors.tabIconDefault }]}
@@ -241,7 +211,7 @@ export default function AcceptFosterInvitationScreen() {
               For:
             </Text>
             <Text style={[styles.detailValue, { color: colors.text }]}>
-              {invitation.invitedEmail}
+              {invitation.email}
             </Text>
           </View>
         )}

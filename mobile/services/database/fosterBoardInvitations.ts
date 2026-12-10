@@ -6,7 +6,6 @@ import {
   getDoc,
   getDocs,
   query,
-  updateDoc,
   where,
 } from "../../firebase.config";
 import {
@@ -50,44 +49,6 @@ export const getFosterBoardInvitationById = async (
     return convertTimestamp({ id: docSnap.id, ...docSnap.data() });
   } catch (error) {
     console.error("Error getting foster board invitation by ID:", error);
-    throw error;
-  }
-};
-
-export const getFosterBoardInvitationByCode = async (
-  code: string
-): Promise<any | null> => {
-  try {
-    const q = query(
-      collection(db, "fosterBoardInvitations"),
-      where("code", "==", code.toUpperCase())
-    );
-
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) {
-      return null;
-    }
-
-    const docSnap = querySnapshot.docs[0];
-    return convertTimestamp({ id: docSnap.id, ...docSnap.data() });
-  } catch (error) {
-    console.error("Error getting foster board invitation by code:", error);
-    throw error;
-  }
-};
-
-export const useFosterBoardInvitation = async (
-  invitationId: string,
-  userId: string
-): Promise<void> => {
-  try {
-    await updateDoc(doc(db, "fosterBoardInvitations", invitationId), {
-      used: true,
-      usedBy: userId,
-      usedAt: new Date(),
-    });
-  } catch (error) {
-    console.error("Error using foster board invitation:", error);
     throw error;
   }
 };

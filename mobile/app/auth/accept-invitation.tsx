@@ -1,11 +1,12 @@
 import { Colors } from "@/constants/Colors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/useColorScheme";
+import { createUser } from "@/services/database";
 import {
-  createUser,
-  getInvitationByCode,
-  useInvitation,
-} from "@/services/database";
+  InvitationError,
+  previewInvitation,
+  redeemCenterInvitation,
+} from "@/services/invitationRedemption";
 import { Ionicons } from "@expo/vector-icons";
 import { Stack } from "expo-router";
 import React, { useState } from "react";
@@ -47,28 +48,8 @@ export default function AcceptInvitationScreen() {
 
     setLoading(true);
     try {
-      const invitationData = await getInvitationByCode(invitationCode.trim());
-
-      if (!invitationData) {
-        Alert.alert(
-          "Invalid Code",
-          "The invitation code you entered is not valid",
-        );
-        return;
-      }
-
-      if (invitationData.used) {
-        Alert.alert(
-          "Code Already Used",
-          "This invitation code has already been used",
-        );
-        return;
-      }
-
-      if (new Date() > invitationData.expiresAt) {
-        Alert.alert("Code Expired", "This invitation code has expired");
-        return;
-      }
+      // The server checks that the code exists, is unused, and hasn't expired.
+      const invitationData = await previewInvitation(invitationCode);
 
       setInvitation(invitationData);
       setStep("confirm_invitation");
@@ -76,9 +57,8 @@ export default function AcceptInvitationScreen() {
       if (invitationData.email) {
         setEmail(invitationData.email);
       }
-    } catch (error) {
-      console.error("Error validating invitation:", error);
-      Alert.alert("Error", "Failed to validate invitation code");
+    } catch (error: any) {
+      Alert.alert("Invalid Code", error?.message || "Failed to validate invitation code");
     } finally {
       setLoading(false);
     }
@@ -115,15 +95,13 @@ export default function AcceptInvitationScreen() {
         name: name.trim(),
         phoneNumber: phoneNumber.trim(),
         title: [],
-        role: invitation.role,
         subscriptionType: "center",
         isPrimaryAccount: false,
-        centerId: invitation.centerId,
-        centerName: invitation.centerName,
         isAdmin: false,
       });
 
-      await useInvitation(invitation.id, userId);
+      // Center membership and role are granted on the server after it re-checks the code.
+      await redeemCenterInvitation(invitation.code);
 
       Alert.alert(
         "Welcome!",
@@ -133,7 +111,9 @@ export default function AcceptInvitationScreen() {
       console.error("Error creating account:", error);
       let errorMessage = "Failed to create account. Please try again.";
 
-      if (error.code === "auth/email-already-in-use") {
+      if (error instanceof InvitationError) {
+        errorMessage = error.message;
+      } else if (error.code === "auth/email-already-in-use") {
         errorMessage = "An account with this email already exists.";
       } else if (error.code === "auth/invalid-email") {
         errorMessage = "Please enter a valid email address.";
@@ -242,7 +222,7 @@ export default function AcceptInvitationScreen() {
             Expires:
           </Text>
           <Text style={[styles.detailValue, { color: colors.text }]}>
-            {formatDate(invitation.expiresAt)}
+            {invitation.expiresAt ? formatDate(invitation.expiresAt) : "No expiry"}
           </Text>
         </View>
 

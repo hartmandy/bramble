@@ -1,4 +1,4 @@
-import { db, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, FieldValue } from '../firebase.config';
+import { db, collection, doc, getDoc, getDocs, updateDoc, addDoc, query, where } from '../firebase.config';
 import { Invitation, User, Center, FosterBoardInvitation } from '../types/database';
 
 // Generate a unique invitation code
@@ -37,31 +37,6 @@ export const createInvitation = async (
 
   const docRef = await addDoc(collection(db, 'invitations'), invitation);
   return { id: docRef.id, ...invitation };
-};
-
-// Get invitation by code
-export const getInvitationByCode = async (code: string): Promise<Invitation | null> => {
-  const q = query(
-    collection(db, 'invitations'),
-    where('code', '==', code)
-  );
-  const querySnapshot = await getDocs(q);
-
-  if (querySnapshot.empty) {
-    return null;
-  }
-
-  const docSnap = querySnapshot.docs[0];
-  return { id: docSnap.id, ...docSnap.data() } as Invitation;
-};
-
-// Use an invitation during signup
-export const useInvitation = async (invitationId: string, userId: string): Promise<void> => {
-  const docRef = doc(db, 'invitations', invitationId);
-  await updateDoc(docRef, {
-    used: true,
-    usedBy: userId,
-  });
 };
 
 // Get all invitations for a center
@@ -174,63 +149,6 @@ export const createFosterBoardInvitation = async (
 
   const docRef = await addDoc(collection(db, 'fosterBoardInvitations'), invitation);
   return { id: docRef.id, ...invitation };
-};
-
-// Get foster board invitation by code
-export const getFosterBoardInvitationByCode = async (code: string): Promise<FosterBoardInvitation | null> => {
-  const q = query(
-    collection(db, 'fosterBoardInvitations'),
-    where('code', '==', code)
-  );
-  const querySnapshot = await getDocs(q);
-
-  if (querySnapshot.empty) {
-    return null;
-  }
-
-  const docSnap = querySnapshot.docs[0];
-  return { id: docSnap.id, ...docSnap.data() } as FosterBoardInvitation;
-};
-
-// Accept a foster board invitation
-export const acceptFosterBoardInvitation = async (
-  invitationId: string,
-  userId: string
-): Promise<string> => {
-  const inviteDocRef = doc(db, 'fosterBoardInvitations', invitationId);
-  const inviteDoc = await getDoc(inviteDocRef);
-
-  if (!inviteDoc.exists()) {
-    throw new Error('Invitation not found');
-  }
-
-  const invitation = inviteDoc.data() as FosterBoardInvitation;
-
-  // Check if invitation is expired
-  const expiresAt = invitation.expiresAt instanceof Date ? invitation.expiresAt : (invitation.expiresAt as any).toDate();
-  if (expiresAt < new Date()) {
-    throw new Error('Invitation has expired');
-  }
-
-  // Check if invitation is already used
-  if (invitation.used) {
-    throw new Error('Invitation has already been used');
-  }
-
-  // Mark invitation as used
-  await updateDoc(inviteDocRef, {
-    used: true,
-    usedBy: userId,
-    usedAt: new Date(),
-  });
-
-  // Add center to user's associatedCenterIds
-  const userDocRef = doc(db, 'users', userId);
-  await updateDoc(userDocRef, {
-    associatedCenterIds: FieldValue.arrayUnion(invitation.centerId),
-  });
-
-  return invitation.centerId;
 };
 
 // Get all foster board invitations for a center

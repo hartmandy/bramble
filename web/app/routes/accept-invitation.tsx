@@ -10,7 +10,7 @@ import {
   createSessionCookie,
   createSessionCookieHeader,
 } from "../utils/session.server";
-import { getInvitationByCode, useInvitation, createUser } from "~/services/database.server";
+import { getInvitationByCode, redeemInvitationForNewUser } from "~/services/database.server";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -47,10 +47,14 @@ export async function action({ request }: Route.ActionArgs) {
         return { error: "This invitation code has expired" };
       }
 
+      // Send back only what the page shows; access is granted from the stored invitation later.
       return {
         success: true,
         invitation: {
-          ...invitation,
+          code: invitation.code,
+          centerName: invitation.centerName,
+          role: invitation.role,
+          email: invitation.email ?? null,
           expiresAt: invitation.expiresAt instanceof Date
             ? invitation.expiresAt.toISOString()
             : invitation.expiresAt,
@@ -63,10 +67,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (intent === "create_account") {
     const idToken = formData.get("idToken") as string;
-    const invitationId = formData.get("invitationId") as string;
-    const centerId = formData.get("centerId") as string;
-    const centerName = formData.get("centerName") as string;
-    const role = formData.get("role") as "rehabber" | "volunteer";
+    const code = formData.get("code") as string;
     const name = formData.get("name") as string;
     const phoneNumber = formData.get("phoneNumber") as string;
     const email = formData.get("email") as string;
@@ -76,28 +77,12 @@ export async function action({ request }: Route.ActionArgs) {
       const { verifySessionCookie } = await import("../utils/session.server");
       const decodedClaims = await verifySessionCookie(sessionCookie);
 
-      // Create user document with center association
-      await createUser(decodedClaims.uid, {
-        email,
+      // The center and role come from the stored invitation, not from the form.
+      await redeemInvitationForNewUser(code, decodedClaims.uid, decodedClaims.email ?? null, {
         name,
+        email,
         phoneNumber,
-        title: [],
-        role,
-        subscriptionType: "center",
-        subscriptionStatus: "active", // Covered by center subscription
-        isPrimaryAccount: false,
-        centerId,
-        centerName,
-        isAdmin: false,
-        notificationSettings: {
-          email: true,
-          push: true,
-          sms: false,
-        },
       });
-
-      // Mark invitation as used
-      await useInvitation(invitationId, decodedClaims.uid);
 
       return redirect("/dashboard", {
         headers: { "Set-Cookie": createSessionCookieHeader(sessionCookie) },
@@ -190,10 +175,7 @@ export default function AcceptInvitation() {
         {
           intent: "create_account",
           idToken,
-          invitationId: invitation.id,
-          centerId: invitation.centerId,
-          centerName: invitation.centerName,
-          role: invitation.role,
+          code: invitation.code,
           name: name.trim(),
           email: email.trim(),
           phoneNumber: phoneNumber.trim(),

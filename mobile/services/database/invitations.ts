@@ -8,7 +8,6 @@ import {
   getDocs,
   orderBy,
   query,
-  updateDoc,
   where,
 } from "../../firebase.config";
 import {
@@ -128,44 +127,6 @@ export const getInvitationById = async (
   }
 };
 
-export const getInvitationByCode = async (
-  code: string
-): Promise<any | null> => {
-  try {
-    const q = query(
-      collection(db, "invitations"),
-      where("code", "==", code.toUpperCase())
-    );
-
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) {
-      return null;
-    }
-
-    const docSnap = querySnapshot.docs[0];
-    return convertTimestamp({ id: docSnap.id, ...docSnap.data() });
-  } catch (error) {
-    console.error("Error getting invitation by code:", error);
-    throw error;
-  }
-};
-
-export const useInvitation = async (
-  invitationId: string,
-  userId: string
-): Promise<void> => {
-  try {
-    await updateDoc(doc(db, "invitations", invitationId), {
-      used: true,
-      usedBy: userId,
-      usedAt: new Date(),
-    });
-  } catch (error) {
-    console.error("Error using invitation:", error);
-    throw error;
-  }
-};
-
 export const deleteInvitation = async (invitationId: string): Promise<void> => {
   try {
     await deleteDoc(doc(db, "invitations", invitationId));
@@ -209,7 +170,6 @@ export const cleanupExpiredInvitations = async (): Promise<number> => {
       await deleteDoc(doc(db, "fosterBoardInvitations", docSnapshot.id));
       deletedCount++;
     }
-
 
     return deletedCount;
   } catch (error: any) {

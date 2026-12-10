@@ -100,7 +100,6 @@ export const updateAnimal = async (
     .doc(animalId)
     .update({
       ...animalData,
-      updatedAt: new Date(),
     });
 };
 
@@ -269,7 +268,6 @@ export const updateCenterAnimal = async (
     .doc(animalId)
     .update({
       ...cleanedData,
-      updatedAt: new Date(),
     });
 };
 
@@ -1025,11 +1023,57 @@ export const getInvitationByCode = async (code: string): Promise<Invitation | nu
   return convertTimestamp({ id: doc.id, ...doc.data() }) as Invitation;
 };
 
-export const useInvitation = async (invitationId: string, usedBy: string): Promise<void> => {
-  await adminDb.collection("invitations").doc(invitationId).update({
-    used: true,
-    usedBy,
-    usedAt: new Date(),
+/**
+ * Creates a new user's profile and joins them to the center their invitation is for.
+ *
+ * Everything that grants access (center, role) comes from the invitation as stored
+ * in Firestore, never from the request, and the code is re-checked inside a
+ * transaction so it can only be used once.
+ */
+export const redeemInvitationForNewUser = async (
+  code: string,
+  uid: string,
+  authEmail: string | null,
+  profile: { name: string; email: string; phoneNumber: string },
+): Promise<{ centerId: string; centerName: string; role: string }> => {
+  const found = await adminDb
+    .collection("invitations")
+    .where("code", "==", code.trim().toUpperCase())
+    .limit(1)
+    .get();
+  if (found.empty) throw new Error("The invitation code you entered is not valid");
+  const inviteRef = found.docs[0].ref;
+  const userRef = adminDb.collection("users").doc(uid);
+
+  return adminDb.runTransaction(async (tx) => {
+    const [inviteSnap, userSnap] = await Promise.all([tx.get(inviteRef), tx.get(userRef)]);
+    const invitation = inviteSnap.data();
+    if (!invitation) throw new Error("The invitation code you entered is not valid");
+    if (invitation.used) throw new Error("This invitation code has already been used");
+    const expiresAt: Date | null = invitation.expiresAt?.toDate?.() ?? invitation.expiresAt ?? null;
+    if (expiresAt && expiresAt < new Date()) throw new Error("This invitation code has expired");
+    const invited = (invitation.email ?? "").trim().toLowerCase();
+    if (invited && invited !== (authEmail ?? "").trim().toLowerCase()) {
+      throw new Error("This invitation was sent to a different email address");
+    }
+    if (userSnap.exists) throw new Error("An account with this email already exists.");
+
+    tx.set(userRef, {
+      ...profile,
+      title: [],
+      role: invitation.role,
+      subscriptionType: "center",
+      subscriptionStatus: "active", // Covered by the center's subscription
+      isPrimaryAccount: false,
+      centerId: invitation.centerId,
+      centerName: invitation.centerName,
+      isAdmin: false,
+      notificationSettings: { email: true, push: true, sms: false },
+      createdAt: new Date(),
+    });
+    tx.update(inviteRef, { used: true, usedBy: uid, usedAt: new Date() });
+
+    return { centerId: invitation.centerId, centerName: invitation.centerName, role: invitation.role };
   });
 };
 

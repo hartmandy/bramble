@@ -47,6 +47,45 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return !changed.hasAny(['subscription', 'stripeCustomerId', 'stripeSubscriptionId']);
     }
+
+    // Membership fields decide what a user can see. Clients may never grant them;
+    // joining a center or foster board goes through the invitation Cloud Functions.
+    function noMembershipOnCreate() {
+      let data = request.resource.data;
+      return data.get('centerId', null) == null &&
+             data.get('role', null) == null &&
+             data.get('associatedCenterIds', []).size() == 0 &&
+             data.get('isAdmin', false) == false;
+    }
+
+    function membershipUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['centerId', 'role', 'associatedCenterIds', 'isAdmin']);
+    }
+
+    // A center admin managing someone on their team: change their role, or remove them.
+    function isAdminManagingTeamMember() {
+      let me = getUserData();
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let staysOnTeam = request.resource.data.get('centerId', null) == me.centerId &&
+                        request.resource.data.get('role', null) in ['admin', 'rehabber', 'volunteer'];
+      let removed = request.resource.data.get('centerId', null) == null &&
+                    request.resource.data.get('role', null) == null;
+      return me.role == 'admin' && me.centerId != null &&
+             resource.data.get('centerId', null) == me.centerId &&
+             !changed.hasAny(['associatedCenterIds', 'isAdmin']) &&
+             (staysOnTeam || removed);
+    }
+
+    // A center admin revoking their own center's foster board access from a user.
+    function isAdminRevokingFosterAccess() {
+      let me = getUserData();
+      let before = resource.data.get('associatedCenterIds', []);
+      return me.role == 'admin' && me.centerId != null &&
+             me.centerId in before &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['associatedCenterIds']) &&
+             request.resource.data.associatedCenterIds == before.removeAll([me.centerId]);
+    }
     
     // Users collection
     match /users/{userId} {
@@ -55,12 +94,13 @@ service cloud.firestore {
                       (resource == null || // Allow queries
                        (resource.data.centerId != null &&
                         getUserData().centerId == resource.data.centerId)));
-      allow create: if isAuthenticated() &&
-                     noCanonicalEntitlementFieldsOnCreate();
-      allow update: if (isOwner(userId) ||
-                      (isCenterAdmin(getUserData().centerId) &&
-                       resource.data.centerId == getUserData().centerId)) &&
-                      canonicalEntitlementFieldsUnchanged();
+      allow create: if isOwner(userId) &&
+                     noCanonicalEntitlementFieldsOnCreate() &&
+                     noMembershipOnCreate();
+      allow update: if canonicalEntitlementFieldsUnchanged() &&
+                      ((isOwner(userId) && membershipUnchanged()) ||
+                       isAdminManagingTeamMember() ||
+                       isAdminRevokingFosterAccess());
       allow delete: if isOwner(userId);
     }
     
@@ -73,44 +113,24 @@ service cloud.firestore {
     
     // Invitations collection (for center team members)
     match /invitations/{invitationId} {
-      allow read: if true;
-      allow create: if isAuthenticated() &&
-                      request.resource.data.centerId != null &&
-                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == request.resource.data.centerId &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      allow update: if (isAuthenticated() &&
-                       resource.data.used == false &&
-                       request.resource.data.used == true &&
-                       request.resource.data.usedBy == request.auth.uid) ||
-                      (isAuthenticated() &&
-                       resource.data.centerId != null &&
-                       exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == resource.data.centerId &&
-                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
-      allow delete: if isAuthenticated() &&
-                      resource.data.centerId != null &&
-                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == resource.data.centerId &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Codes are redeemed by Cloud Functions, so only the center's admins
+      // ever read or change invitations directly.
+      allow read, update, delete: if isAuthenticated() && userExists() &&
+                                     isCenterAdmin(resource.data.centerId);
+      allow create: if isAuthenticated() && userExists() &&
+                      isCenterAdmin(request.resource.data.centerId) &&
+                      request.resource.data.used == false;
     }
     
     // Foster Board Invitations collection
     match /fosterBoardInvitations/{invitationId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
-                      request.resource.data.centerId != null &&
-                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == request.resource.data.centerId &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      allow update: if isAuthenticated() &&
-                      resource.data.used == false &&
-                      request.resource.data.used == true;
-      allow delete: if isAuthenticated() &&
-                      resource.data.centerId != null &&
-                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == resource.data.centerId &&
-                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Codes are redeemed by Cloud Functions, so only the center's admins
+      // ever read or change invitations directly.
+      allow read, update, delete: if isAuthenticated() && userExists() &&
+                                     isCenterAdmin(resource.data.centerId);
+      allow create: if isAuthenticated() && userExists() &&
+                      isCenterAdmin(request.resource.data.centerId) &&
+                      request.resource.data.used == false;
     }
     
     // Animals collection (for individual users)
