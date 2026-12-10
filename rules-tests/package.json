@@ -1,0 +1,18 @@
+{
+  "name": "bramble-rules-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests for Bramble's Firestore security rules, run against the Firebase emulator.",
+  "scripts": {
+    "test": "vitest run",
+    "test:emulator": "firebase emulators:exec --only firestore --project demo-bramble \"npm test\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "firebase": "^13.5.0",
+    "firebase-tools": "^15.39.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
