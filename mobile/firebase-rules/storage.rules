@@ -1,0 +1,67 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper to get user data from Firestore
+    function getUserData(userId) {
+      return firestore.get(/databases/(default)/documents/users/$(userId)).data;
+    }
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    function isCenterMember(userId, centerId) {
+      let userData = getUserData(userId);
+      return userData.centerId == centerId;
+    }
+    
+    // Individual user files (animals, profile photos)
+    match /users/{userId}/{allPaths=**} {
+      allow read, write: if isOwner(userId) && 
+                           getUserData(userId).subscriptionType == 'individual';
+    }
+    
+    // Center files organized by center ID
+    match /centers/{centerId}/{allPaths=**} {
+      allow read: if isAuthenticated() && isCenterMember(request.auth.uid, centerId);
+      allow write: if isAuthenticated() && 
+                     isCenterMember(request.auth.uid, centerId) &&
+                     (getUserData(request.auth.uid).role == 'admin' || 
+                      getUserData(request.auth.uid).role == 'rehabber' ||
+                      getUserData(request.auth.uid).role == 'volunteer');
+    }
+    
+    // Center documents (only admins can upload)
+    match /centers/{centerId}/documents/{allPaths=**} {
+      allow read: if isAuthenticated() && isCenterMember(request.auth.uid, centerId);
+      allow write: if isAuthenticated() && 
+                     isCenterMember(request.auth.uid, centerId) &&
+                     getUserData(request.auth.uid).role == 'admin';
+    }
+    
+    // Public animal images for foster posts (all center members can read and write)
+    match /public/foster-animals/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && 
+                     getUserData(request.auth.uid).subscriptionType == 'center';
+    }
+    
+    // Foster post comments (all center members can upload images with comments)
+    match /foster-comments/{postId}/{userId}/{allPaths=**} {
+      allow read: if isAuthenticated() && getUserData(request.auth.uid).subscriptionType == 'center';
+      allow write: if isAuthenticated() && 
+                     getUserData(request.auth.uid).subscriptionType == 'center' &&
+                     isOwner(userId);
+    }
+    
+    // Deny all other access
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

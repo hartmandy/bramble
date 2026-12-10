@@ -1,0 +1,306 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    
+    function isRehabberOrVolunteer() {
+      return userExists() && 
+             (getUserData().role == 'rehabber' || getUserData().role == 'volunteer');
+    }
+    
+    function isCenterMember(centerId) {
+      return userExists() && getUserData().centerId == centerId;
+    }
+    
+    function isCenterAdmin(centerId) {
+      return isCenterMember(centerId) && getUserData().role == 'admin';
+    }
+    
+    function isIndividualUser() {
+      return getUserData().subscriptionType == 'individual';
+    }
+
+    // Canonical entitlement fields are backend-managed (Cloud Functions/Admin SDK).
+    function noCanonicalEntitlementFieldsOnCreate() {
+      return !('subscription' in request.resource.data) &&
+             !('stripeCustomerId' in request.resource.data) &&
+             !('stripeSubscriptionId' in request.resource.data);
+    }
+
+    function canonicalEntitlementFieldsUnchanged() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return !changed.hasAny(['subscription', 'stripeCustomerId', 'stripeSubscriptionId']);
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      allow read: if isOwner(userId) ||
+                     (isAuthenticated() &&
+                      (resource == null || // Allow queries
+                       (resource.data.centerId != null &&
+                        getUserData().centerId == resource.data.centerId)));
+      allow create: if isAuthenticated() &&
+                     noCanonicalEntitlementFieldsOnCreate();
+      allow update: if (isOwner(userId) ||
+                      (isCenterAdmin(getUserData().centerId) &&
+                       resource.data.centerId == getUserData().centerId)) &&
+                      canonicalEntitlementFieldsUnchanged();
+      allow delete: if isOwner(userId);
+    }
+    
+    // Centers collection
+    match /centers/{centerId} {
+      allow read: if isCenterMember(centerId);
+      allow create: if isAuthenticated() && getUserData().subscriptionType == 'center';
+      allow update: if isCenterAdmin(centerId);
+    }
+    
+    // Invitations collection (for center team members)
+    match /invitations/{invitationId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+                      request.resource.data.centerId != null &&
+                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == request.resource.data.centerId &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow update: if (isAuthenticated() &&
+                       resource.data.used == false &&
+                       request.resource.data.used == true &&
+                       request.resource.data.usedBy == request.auth.uid) ||
+                      (isAuthenticated() &&
+                       resource.data.centerId != null &&
+                       exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == resource.data.centerId &&
+                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+      allow delete: if isAuthenticated() &&
+                      resource.data.centerId != null &&
+                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == resource.data.centerId &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Foster Board Invitations collection
+    match /fosterBoardInvitations/{invitationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                      request.resource.data.centerId != null &&
+                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == request.resource.data.centerId &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow update: if isAuthenticated() &&
+                      resource.data.used == false &&
+                      request.resource.data.used == true;
+      allow delete: if isAuthenticated() &&
+                      resource.data.centerId != null &&
+                      exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.centerId == resource.data.centerId &&
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Animals collection (for individual users)
+    match /animals/{animalId} {
+      // Allow owner to read their own animals
+      // Allow center admins to read personal animals of users in their center
+      allow read: if (isOwner(resource.data.userId) && isIndividualUser()) ||
+                     (resource == null) || // Allow queries
+                     (isAuthenticated() && userExists() &&
+                      getUserData().role == 'admin' &&
+                      getUserData().centerId != null &&
+                      exists(/databases/$(database)/documents/users/$(resource.data.userId)) &&
+                      get(/databases/$(database)/documents/users/$(resource.data.userId)).data.centerId == getUserData().centerId);
+      allow write: if isOwner(resource.data.userId) && isIndividualUser();
+      allow create: if isOwner(request.resource.data.userId) && isIndividualUser();
+    }
+    
+    // Center Animals collection
+    match /centerAnimals/{animalId} {
+      allow read: if isAuthenticated() &&
+                    (resource == null ||
+                     (userExists() && isCenterMember(resource.data.centerId)));
+      allow create: if isAuthenticated() &&
+                      userExists() &&
+                      isCenterMember(request.resource.data.centerId) &&
+                      (getUserData().role == 'admin' || 
+                       getUserData().role == 'rehabber' || 
+                       getUserData().role == 'volunteer');
+      allow update: if isAuthenticated() &&
+                      userExists() &&
+                      (isCenterMember(resource.data.centerId) || 
+                       isCenterMember(request.resource.data.centerId)) &&
+                      (getUserData().role == 'admin' || 
+                       getUserData().role == 'rehabber' || 
+                       getUserData().role == 'volunteer');
+      allow delete: if isCenterAdmin(resource.data.centerId);
+    }
+    
+    // Animal Logs (for individual users)
+    match /animalLogs/{logId} {
+      // Allow owner to read/write their own logs
+      // Allow center admins to read logs of users in their center
+      allow read: if (isOwner(resource.data.userId) && isIndividualUser()) ||
+                     (resource == null) || // Allow queries
+                     (isAuthenticated() && userExists() &&
+                      getUserData().role == 'admin' &&
+                      getUserData().centerId != null &&
+                      exists(/databases/$(database)/documents/users/$(resource.data.userId)) &&
+                      get(/databases/$(database)/documents/users/$(resource.data.userId)).data.centerId == getUserData().centerId);
+      allow write: if isOwner(resource.data.userId) && isIndividualUser();
+      allow create: if isOwner(request.resource.data.userId) && isIndividualUser();
+    }
+    
+    // Center Animal Logs
+    match /centerAnimalLogs/{logId} {
+      allow read: if isAuthenticated() &&
+                    (resource == null ||
+                     (userExists() && isCenterMember(resource.data.centerId)));
+      allow create: if isAuthenticated() &&
+                      userExists() &&
+                      isCenterMember(request.resource.data.centerId) &&
+                      (getUserData().role == 'admin' || 
+                       getUserData().role == 'rehabber' || 
+                       getUserData().role == 'volunteer');
+      allow update: if isAuthenticated() &&
+                      userExists() &&
+                      isCenterMember(resource.data.centerId) &&
+                      (getUserData().role == 'admin' || 
+                       getUserData().role == 'rehabber' || 
+                       getUserData().role == 'volunteer');
+    }
+    
+    // Schedule Events - FIXED FOR INDIVIDUAL USER QUERIES AND CREATION
+    match /scheduleEvents/{eventId} {
+      // Allow read if authenticated - users can only see their own events or their center's events
+      allow read: if isAuthenticated() && 
+                    (resource == null || // Allow queries
+                     resource.data.userId == request.auth.uid || // Own events
+                     (resource.data.centerId != null && isCenterMember(resource.data.centerId))); // Center events
+      
+      // Create rules for individual users
+      allow create: if isAuthenticated() && 
+                       request.resource.data.userId == request.auth.uid && 
+                       (request.resource.data.centerId == null || !('centerId' in request.resource.data));
+      
+      // Create rules for center users
+      allow create: if isAuthenticated() && 
+                       request.resource.data.centerId != null && 
+                       isCenterMember(request.resource.data.centerId) &&
+                       (getUserData().role == 'admin' || getUserData().role == 'rehabber');
+      
+      // Update/delete for individual events
+      allow update, delete: if isAuthenticated() &&
+                              resource.data.userId == request.auth.uid && 
+                              (resource.data.centerId == null || !('centerId' in resource.data));
+      
+      // Update/delete for center events
+      allow update, delete: if isAuthenticated() &&
+                              resource.data.centerId != null && 
+                              isCenterMember(resource.data.centerId) &&
+                              (getUserData().role == 'admin' || getUserData().role == 'rehabber');
+    }
+    
+    // Foster Posts (center only)
+    match /fosterPosts/{postId} {
+      // Allow read if authenticated and has access to the center
+      allow read: if isAuthenticated() &&
+                    (resource == null || // Allow queries
+                     isCenterMember(resource.data.centerId) || // Center members
+                     (getUserData().subscriptionType == 'individual' &&
+                      getUserData().associatedCenterIds != null &&
+                      resource.data.centerId in getUserData().associatedCenterIds)); // Individual users with foster access
+      allow create: if isCenterMember(request.resource.data.centerId);
+      allow update: if isCenterMember(resource.data.centerId) &&
+                      (getUserData().role == 'admin' || getUserData().role == 'rehabber' ||
+                       (getUserData().role == 'volunteer' &&
+                        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['centerId', 'animalName', 'imageUrl', 'notes'].toSet())));
+    }
+    
+    // Foster Post Comments
+    match /fosterComments/{commentId} {
+      allow read: if isAuthenticated() &&
+                    (resource == null ||
+                     isCenterMember(resource.data.centerId));
+      allow create: if isCenterMember(request.resource.data.centerId) &&
+                      isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId);
+      allow delete: if isOwner(resource.data.userId) || isCenterAdmin(resource.data.centerId);
+    }
+    
+    // Chat Messages - FIXED FOR QUERIES
+    match /chatMessages/{messageId} {
+      allow read: if isAuthenticated() &&
+                    (resource == null || // Allow queries
+                     isCenterMember(resource.data.centerId));
+      allow create: if isCenterMember(request.resource.data.centerId) &&
+                      isOwner(request.resource.data.userId);
+      allow delete: if isAuthenticated() &&
+                      isCenterMember(resource.data.centerId) &&
+                      (getUserData().role == 'admin' || // Admins can delete any message
+                       isOwner(resource.data.userId)); // Users can delete their own messages
+    }
+    
+    // Center Documents
+    match /centerDocuments/{documentId} {
+      allow read: if isAuthenticated() &&
+                    (resource == null || // Allow queries
+                     isCenterMember(resource.data.centerId));
+      allow create: if isAuthenticated() &&
+                      isCenterMember(request.resource.data.centerId) &&
+                      getUserData().role == 'admin';
+      allow update: if isAuthenticated() &&
+                      isCenterMember(resource.data.centerId) &&
+                      getUserData().role == 'admin';
+      allow delete: if isAuthenticated() &&
+                      isCenterMember(resource.data.centerId) &&
+                      getUserData().role == 'admin';
+    }
+
+    // Care statistics (species/month aggregates when adding animals)
+    match /userCareStats/{statId} {
+      allow read: if isAuthenticated() &&
+                    (resource == null ||
+                     resource.data.userId == request.auth.uid);
+      allow create, update: if isAuthenticated() &&
+                              request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() &&
+                      resource.data.userId == request.auth.uid;
+    }
+
+    // Outcome records when animals are released/transferred/deceased
+    match /userOutcomes/{outcomeId} {
+      allow read: if isAuthenticated() &&
+                    (resource == null ||
+                     resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+                      request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAuthenticated() &&
+                              resource.data.userId == request.auth.uid;
+    }
+
+    // Lifetime animal counts on user profile
+    match /userStats/{userId} {
+      allow read: if isOwner(userId) ||
+                     (isAuthenticated() && userExists() &&
+                      getUserData().centerId != null &&
+                      exists(/databases/$(database)/documents/users/$(userId)) &&
+                      get(/databases/$(database)/documents/users/$(userId)).data.centerId == getUserData().centerId);
+      allow create, update: if isOwner(userId);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

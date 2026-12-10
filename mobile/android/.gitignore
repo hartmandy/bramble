@@ -1,0 +1,18 @@
+# OSX
+#
+.DS_Store
+
+# Android/IntelliJ
+#
+build/
+.idea
+.gradle
+local.properties
+*.keystore
+!debug.keystore
+*.iml
+*.hprof
+.cxx/
+
+# Bundle artifacts
+*.jsbundle

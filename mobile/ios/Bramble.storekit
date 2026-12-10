@@ -1,0 +1,55 @@
+{
+  "identifier" : "BrambleStoreKit",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "bramble_individual_group",
+      "localizations" : [
+
+      ],
+      "name" : "Individual",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "bramble_individual_monthly",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Individual monthly subscription to Bramble",
+              "displayName" : "Individual Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "bramble_individual_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Individual Monthly",
+          "subscriptionGroupID" : "bramble_individual_group",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

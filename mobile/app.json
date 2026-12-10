@@ -1,0 +1,101 @@
+{
+  "expo": {
+    "name": "Bramble",
+    "slug": "rehab-reach",
+    "version": "1.1.1",
+    "orientation": "portrait",
+    "icon": "./assets/images/logo.png",
+    "scheme": "rehabreach",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "statusBar": {
+      "style": "auto",
+      "backgroundColor": "#486B3D"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "buildNumber": "2",
+      "appleTeamId": "8U5XJ79J44",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "This app needs access to your photo library to let you add photos of animals for organization purposes.",
+        "NSCameraUsageDescription": "This app needs access to your camera to let you take photos of animals for organization purposes.",
+        "UIViewControllerBasedStatusBarAppearance": false,
+        "UIRequiresFullScreen": false,
+        "UINavigationBarForceOpaqueBackground": true,
+        "UINavigationBarIsOpaque": true,
+        "UINavigationBarIsTranslucent": false
+      },
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "bundleIdentifier": "com.rehabreach"
+    },
+    "android": {
+      "versionCode": 22,
+      "version": "1.1.1",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/logo.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "com.android.vending.BILLING",
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.rehabreach",
+      "googleServicesFile": "./google-services.json"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/images/logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to let you add pictures of animals for organization purposes.",
+          "cameraPermission": "The app accesses your camera to let you take pictures of animals for organization purposes."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/logo.png",
+          "color": "#486B3D"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "489376b6-238a-4ab3-9867-accdb678670a"
+      }
+    }
+  }
+}

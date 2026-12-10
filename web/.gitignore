@@ -1,0 +1,17 @@
+.DS_Store
+.env
+/node_modules/
+
+# React Router
+/.react-router/
+/build/
+
+# Secrets and per-environment config (kept out of the public repo)
+credentials.json
+*.keystore
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+!.env.example
+.vercel/

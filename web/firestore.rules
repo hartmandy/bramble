@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // User Stats - users can only read/write their own stats
+    match /userStats/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId);
+    }
+
+    // User Care Stats - users can only read/write their own care stats
+    // Document ID format: {userId}_{species}_{year}_{month}
+    match /userCareStats/{statId} {
+      allow read: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+      allow write: if isAuthenticated() &&
+        statId.matches('^' + request.auth.uid + '_.*');
+    }
+
+    // Add your other collection rules below...
+    // (Keep your existing rules for users, animals, centerAnimals, etc.)
+  }
+}

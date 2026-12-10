@@ -1,0 +1,72 @@
+/**
+ * Bramble App Colors
+ * Brand colors: EBE3D8 (cream), 545A50 (forest green), 393E41 (charcoal), 54476B (purple)
+ */
+
+export const BrambleColors = {
+  cream: '#EBE3D8',
+  forestGreen: '#545A50',
+  mauve: '#393E41',
+  purple: '#54476B',
+  // Tints and shades
+  creamDark: '#D4CFC4',
+  forestGreenLight: '#6A7066',
+  forestGreenDark: '#3E453B',
+  mauveLight: '#4F5457',
+  mauveDark: '#23282B',
+  purpleLight: '#6A5A81',
+  purpleDark: '#443956',
+};
+
+export const Colors = {
+  light: {
+    text: '#1A1A1A',
+    textSecondary: '#666666',
+    background: '#FFFFFF',
+    backgroundSecondary: BrambleColors.cream,
+    tint: BrambleColors.forestGreen,
+    accent: BrambleColors.mauve,
+    accentSecondary: BrambleColors.purple,
+    purple: BrambleColors.purple,
+    icon: '#666666',
+    tabIconDefault: '#999999',
+    tabIconSelected: BrambleColors.forestGreen,
+    border: '#E0E0E0',
+    borderDark: BrambleColors.forestGreen,
+    tabBarBackground: '#FFFFFF',
+    card: '#FFFFFF',
+    cardBorder: '#E0E0E0',
+    success: BrambleColors.forestGreen,
+    error: '#D32F2F',
+    warning: '#FFA000',
+    input: '#F5F5F5',
+    inputBorder: '#CCCCCC',
+    placeholder: '#999999',
+    shadow: 'rgba(0, 0, 0, 0.1)',
+  },
+  dark: {
+    text: '#FFFFFF',
+    textSecondary: '#B0B0B0',
+    background: '#121212',
+    backgroundSecondary: '#1E1E1E',
+    tint: BrambleColors.forestGreenLight,
+    accent: BrambleColors.mauveLight,
+    accentSecondary: BrambleColors.purpleLight,
+    purple: BrambleColors.purpleLight,
+    icon: '#B0B0B0',
+    tabIconDefault: '#808080',
+    tabIconSelected: BrambleColors.forestGreenLight,
+    border: '#2A2A2A',
+    borderDark: BrambleColors.forestGreenDark,
+    tabBarBackground: '#1E1E1E',
+    card: '#1E1E1E',
+    cardBorder: '#2A2A2A',
+    success: BrambleColors.forestGreenLight,
+    error: '#EF5350',
+    warning: '#FFB74D',
+    input: '#2A2A2A',
+    inputBorder: '#444444',
+    placeholder: '#808080',
+    shadow: 'rgba(0, 0, 0, 0.5)',
+  },
+};

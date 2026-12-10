@@ -1,0 +1,18 @@
+{
+  "name": "Bramble",
+  "short_name": "Bramble",
+  "description": "Animal rehabilitation management application",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#545A50",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/bramble.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
