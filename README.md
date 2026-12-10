@@ -51,6 +51,10 @@ Bramble has four kinds of user: **individual** rehabbers working alone, and **ad
 
 The UI hides what a role can't use, but the real enforcement is in the Firestore security rules (`mobile/firebase-rules/firestore.rules`). Every read and write is checked against the requesting user's role and center: a center admin can read the care logs of people in their own center and no other, and only members of a center can write that center's records.
 
+### Joining a center happens on the server
+
+A user's center, role, and foster board access decide everything they can see, so the app never writes them. Invitation codes are checked and redeemed by Cloud Functions (`mobile/functions/src/invitations`) inside a transaction, taking the center and role from the stored invitation, and the security rules reject any client attempt to set those fields. Only a center admin can change roles or remove people on their own team, and invitations are visible only to that center's admins.
+
 ### Care records you can trust
 
 Care logs are the legal and medical record of an animal's treatment. Logs on center animals can be created and corrected by center members but **cannot be deleted** by anyone, so the history of what was done stays intact. An animal's full record, logs included, can be exported as a PDF.
@@ -65,7 +69,7 @@ Mobile reminders are scheduled locally with `expo-notifications`, including recu
 
 ## Testing
 
-The security rules have their own test suite in `rules-tests/`, run against the Firebase emulator on every change through GitHub Actions. It checks that center data stays inside its center, that care logs can't be deleted, that only center admins can delete animals or send invitations, that independent rehabbers' animals stay private, and that clients can never grant themselves a subscription.
+The security rules have their own test suite in `rules-tests/`, run against the Firebase emulator on every change through GitHub Actions. It checks that center data stays inside its center, that care logs can't be deleted, that only center admins can delete animals or send invitations, that independent rehabbers' animals stay private, that nobody can grant themselves a role or center membership, and that clients can never grant themselves a subscription.
 
 ```bash
 cd rules-tests
